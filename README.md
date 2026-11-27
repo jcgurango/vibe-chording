@@ -11,7 +11,10 @@ in a browser (no build step, no dependencies).
    double the lowest upper voice at the unison drops an octave. The other hand plays
    three notes, none below the bass: the 3rd and 7th are always present, the third voice is the
    5th, root, 9th or 11th, whichever moves least from the previous chord.
-   9ths and 11ths are never selected, they emerge. The first chord is in root
+   9ths and 11ths are never selected, they emerge. Diminished chords (ø7, °7) are
+   the exception: without the ♭5 they sound like something else, so there the ♭5
+   is always present, joined by the ♭3, the 7th or both; only when one of those is
+   left out is the third voice free. The first chord is in root
    position. When options tie on movement, the one nearer home (the closed
    voicing of Imaj7 or vi7, whichever is nearer) wins.
 3. **What can follow what.** Chord B may follow chord A if any of these hold:

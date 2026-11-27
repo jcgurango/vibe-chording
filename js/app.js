@@ -445,7 +445,8 @@
     li.className = `card cat-${c.cat}` + (isGhost ? ' ghost' : '');
 
     const upper = v.upper.map((m) => noteName(m, c)).join(' ');
-    const tag = FREE_LABEL[v.free] ? `<span class="tag">${FREE_LABEL[v.free]}</span>` : '';
+    let tag = FREE_LABEL[v.free] ? `<span class="tag">${FREE_LABEL[v.free]}</span>` : '';
+    if (v.omits) tag += `<span class="tag">no ${v.omits === 'third' ? '3rd' : '7th'}</span>`;
     const parts = [];
     let warn = false;
     if (isGhost) {

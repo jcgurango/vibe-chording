@@ -8,6 +8,9 @@
  *  - The other hand plays three notes: the 3rd and 7th are mandatory, the
  *    third voice is the 5th, root, 9th or 11th - whichever makes the smoothest
  *    move from the previous voicing. 9ths and 11ths are never chosen, they emerge.
+ *    Diminished chords (ø7, °7) are the exception: without the ♭5 they sound
+ *    like something else, so there the ♭5 is mandatory, joined by the ♭3, the
+ *    7th or both, and only when one of those is left out is the third voice free.
  *    No upper voice may sit below the bass, and if the bass lands on the very
  *    same note as the lowest upper voice it drops an octave to get out of the way.
  *  - The first chord is in root position: 3rd, 5th, 7th closed above the bass.
@@ -30,19 +33,35 @@ const Voicing = (() => {
     return out;
   }
 
+  const toneOffset = (quality, fn) => {
+    const q = Theory.QUALITIES[quality];
+    return fn === 'third' ? q.third : fn === 'seventh' ? q.seventh : Theory.freeOffset(quality, fn);
+  };
+
+  // The sets of three chord functions the upper voices may hold, each with
+  // the voice counted as "free" and any mandatory tone it leaves out.
+  function shapes(quality) {
+    const q = Theory.QUALITIES[quality];
+    if (q.fifth !== 6) return q.free.map((free) => ({ fns: ['third', 'seventh', free], free, omits: null }));
+    // diminished: ♭5 always, with the ♭3 and/or the 7th
+    const out = [{ fns: ['third', 'seventh', 'fifth'], free: 'fifth', omits: null }];
+    for (const free of q.free) {
+      if (free === 'fifth') continue;
+      out.push({ fns: ['third', 'fifth', free], free, omits: 'seventh' });
+      out.push({ fns: ['seventh', 'fifth', free], free, omits: 'third' });
+    }
+    return out;
+  }
+
   // Every legal upper-voice placement for a chord.
   function candidates(chord) {
-    const q = Theory.QUALITIES[chord.quality];
-    const third = Theory.mod12(chord.rootPc + q.third);
-    const seventh = Theory.mod12(chord.rootPc + q.seventh);
     const out = [];
-    for (const free of q.free) {
-      const freePc = Theory.mod12(chord.rootPc + Theory.freeOffset(chord.quality, free));
-      const octs = [third, seventh, freePc].map((pc) => midisInRange(pc, UPPER_LO, UPPER_HI));
+    for (const { fns, free, omits } of shapes(chord.quality)) {
+      const octs = fns.map((fn) => midisInRange(Theory.mod12(chord.rootPc + toneOffset(chord.quality, fn)), UPPER_LO, UPPER_HI));
       for (const a of octs[0]) for (const b of octs[1]) for (const c of octs[2]) {
         const notes = [a, b, c].sort((x, y) => x - y);
         if (notes[2] - notes[0] > MAX_SPAN) continue;
-        out.push({ notes, free });
+        out.push({ notes, free, omits });
       }
     }
     return out;
@@ -75,15 +94,13 @@ const Voicing = (() => {
   // Notes that may be pinned on top: whatever the upper voices can contain.
   function topChoices(chord) {
     const q = Theory.QUALITIES[chord.quality];
-    return ['third', 'seventh', ...q.free].map((fn) => ({
-      fn, pc: Theory.mod12(chord.rootPc + (fn === 'third' ? q.third : fn === 'seventh' ? q.seventh : Theory.freeOffset(chord.quality, fn))),
-    }));
+    return ['third', 'seventh', ...q.free].map((fn) => ({ fn, pc: Theory.mod12(chord.rootPc + toneOffset(chord.quality, fn)) }));
   }
 
   // Voice-lead a whole progression. items: [{ chord, bassPc, topPc }] where
   // bassPc is null for the plain root and topPc null for no pinned top note.
   // Returns one voicing per item:
-  // { bass, upper, free, movement, home }.
+  // { bass, upper, free, omits, movement, home }.
   function voiceLead(items, keyPc) {
     const homes = [
       { name: 'I', notes: homeVoicing(keyPc, 'maj7') },
@@ -102,7 +119,7 @@ const Voicing = (() => {
         if (!prev && topPc == null) {
           // root position: closed 3-5-7 nearest the middle of the hand
           const notes = homeVoicing(chord.rootPc, chord.quality, bass);
-          return { notes, free: 'fifth', move: 0, homeD: 0, home: null, pinned };
+          return { notes, free: 'fifth', omits: null, move: 0, homeD: 0, home: null, pinned };
         }
         // score = movement first; home distance and small preferences only break ties.
         // A first chord with a pinned top stays as close to root position as it can.
@@ -126,7 +143,7 @@ const Voicing = (() => {
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || a.move - b.move || a.homeD - b.homeD || a.bassMove - b.bassMove)[0];
       // a bass doubling the lowest upper voice at the unison drops an octave
       const bass = best.bass === best.notes[0] ? best.bass - 12 : best.bass;
-      const voicing = { bass, upper: best.notes, free: best.free, movement: prev ? best.move : 0, home: best.home };
+      const voicing = { bass, upper: best.notes, free: best.free, omits: best.omits, movement: prev ? best.move : 0, home: best.home };
       out.push(voicing);
       prev = voicing;
     }
